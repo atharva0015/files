@@ -1,0 +1,159 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOC handover</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#14202e;--mute:#5d6b7c;--line:#d8dee6;--up:#1f8a70;--down:#d1432f;--plan:#c98a12;--miss:#c9ced6;--sleep:#6b4fd8}
+@media(prefers-color-scheme:dark){:root{--bg:#0e141b;--panel:#151d27;--ink:#e6ebf1;--mute:#93a1b2;--line:#263240;--up:#2fae8f;--down:#ee6a55;--plan:#e0a82e;--miss:#3a4553;--sleep:#9a85f5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1280px;margin:auto;padding:20px 24px 60px}
+h1{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
+.brief{font-size:24px;line-height:1.35;font-weight:600;max-width:60ch;margin:0 0 4px}
+.brief .u{color:var(--down)}.brief .s{color:var(--sleep)}
+.meta{color:var(--mute);font-size:13px}
+.kpis{display:flex;flex-wrap:wrap;margin:18px 0 22px;border-block:1px solid var(--line)}
+.kpis div{padding:12px 28px 12px 0;margin-right:28px}.kpis div+div{border-left:1px solid var(--line);padding-left:28px}
+.kpis b{display:block;font-size:24px}.kpis span{font-size:13px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:10px}
+.bar h2{font-size:16px;margin:0;margin-right:auto}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-bottom:8px}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+button,select{font:inherit;color:var(--ink)}select{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:4px 12px;cursor:pointer;font-size:13.5px}
+.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,tr:focus-visible,select:focus-visible{outline:2px solid var(--sleep);outline-offset:2px}
+#hmw{overflow-y:auto;max-height:520px}canvas{display:block;width:100%}
+#tip{position:fixed;display:none;background:var(--ink);color:var(--bg);padding:3px 9px;font-size:12.5px;border-radius:4px;pointer-events:none;z-index:5}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;margin-top:22px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.kpis div{padding-right:16px;margin-right:16px}.kpis div+div{padding-left:16px}}
+table{border-collapse:collapse;width:100%;font-size:14px}th{font-weight:500;color:var(--mute);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px}
+td{padding:7px 8px;border-bottom:1px solid var(--line)}tbody tr{cursor:pointer}tbody tr:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+tbody tr[aria-selected=true]{background:color-mix(in srgb,var(--sleep) 14%,transparent)}
+.tag{padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid currentColor;white-space:nowrap}.tag.u{color:var(--down)}.tag.p{color:var(--plan)}
+.detail{position:sticky;top:12px}.detail h3{font-size:17px;margin:0 0 2px}.detail p{margin:6px 0;color:var(--mute);font-size:14px}.detail p b{color:var(--ink)}
+.strip{display:flex;height:14px;margin:3px 0 10px;gap:1px}.strip span{flex:1;border-radius:1px}
+.c0{background:var(--miss)}.c1{background:var(--up)}.c2{background:var(--down)}.c3{background:var(--plan)}.c4{background:var(--sleep)}
+.empty{color:var(--mute);padding:28px 4px}
+.note{border-left:3px solid var(--plan);padding:6px 12px;margin:0 0 12px;font-size:14px}
+[id]{scroll-margin-top:52px}
+nav{position:sticky;top:0;z-index:4;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);margin:-20px -24px 16px;padding:9px 24px;display:flex;gap:20px;flex-wrap:wrap;font-size:13.5px}
+nav a{color:var(--mute);text-decoration:none}nav a:hover{color:var(--ink);text-decoration:underline}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer;font-size:13.5px}.btn:hover{border-color:var(--ink)}.btn:focus-visible{outline:2px solid var(--sleep);outline-offset:2px}
+.guide{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 16px;margin:12px 0 0;max-width:920px}.guide summary{cursor:pointer;font-weight:600}
+.guide ol{margin:8px 0 2px;padding-left:20px;color:var(--mute);font-size:14px}.guide li{margin:5px 0}.guide b{color:var(--ink)}
+.attn{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px;margin:8px 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--down);border-radius:6px;padding:10px 14px;text-align:left;cursor:pointer;display:block;width:100%}
+.card.s{border-left-color:var(--sleep)}.card b{display:block;font-size:17px}.card span{display:block;font-size:13px;color:var(--mute)}.card:hover{border-color:var(--ink)}.card:focus-visible{outline:2px solid var(--sleep);outline-offset:2px}
+h2.sec{font-size:16px;margin:0 0 4px}.hint{margin:0 0 8px;font-size:13.5px;color:var(--mute)}
+#clr{float:right}
+</style></head><body><div class="wrap"><nav aria-label="Sections"><a href="#attn">Needs attention</a><a href="#traffic">Traffic</a><a href="#timeline">Timeline</a><a href="#findings">Incidents and sleeping cells</a><a href="#dc">Data check</a></nav>
+<h1 id="ref">Night shift handover</h1>
+<p class="brief" id="brief">Loading…</p><div class="meta" id="meta"></div>
+<div class="actions"><button class="btn" id="cp">Copy handover note</button></div>
+<details class="guide" open><summary>New here? How to read this page</summary><ol>
+<li><b>The network</b> has 480 <b>cells</b> (antennas). Three cells sit on one <b>site</b> (a tower). Each cell reports every 5 minutes.</li>
+<li><b>An incident</b> is a site where cells reported themselves off for several 5-minute slots in a row. <b>Planned</b> means it fell fully inside an approved maintenance window; <b>unplanned</b> means nobody approved it, so look at these first.</li>
+<li><b>A sleeping cell</b> says it is on but carries no traffic at a time it is normally busy. It raises no alarm, so people miss it.</li>
+<li><b>To investigate:</b> start with the cards under "Needs attention", or click any red or purple bar on the timeline. The panel on the right shows the evidence.</li></ol></details>
+<div class="kpis" id="kpis"></div>
+<section id="attn-w"><h2 class="sec" id="attn">Needs attention first</h2><p class="hint">The largest unplanned outages, and the cells that look healthy but are silent. Click one to open its evidence.</p><div class="attn" id="attnc"></div></section>
+<section class="panel" id="traffic" style="margin-bottom:22px"><div class="bar"><h2>Traffic per hour</h2></div><p class="hint" id="chartnote"></p><div id="chart"></div></section>
+<section class="panel" id="timeline" aria-label="Cells over time">
+ <div class="bar"><h2>Network timeline</h2>
+  <div class="seg" role="group" aria-label="Rows shown"><button id="mAff" aria-pressed="true">Affected cells</button><button id="mAll" aria-pressed="false">All 480</button></div></div>
+ <p class="hint">Each row is one cell and each column is 5 minutes, for 48 hours. A healthy network is all green. Hover for details; click a red or purple bar to open it.</p>
+ <div class="legend"><span><i class="c1"></i>up</span><span><i class="c2"></i>down</span><span><i class="c3"></i>down in approved window</span><span><i class="c0"></i>no row</span><span><i class="c4"></i>sleeping suspect</span></div>
+ <div id="hmw"><canvas id="hm"></canvas></div>
+</section>
+<div class="grid">
+ <section class="panel" id="findings" aria-label="Findings">
+  <div class="bar"><div class="seg" role="tablist"><button role="tab" id="tI" aria-selected="true">Incidents</button><button role="tab" id="tS" aria-selected="false">Sleeping cells</button></div>
+   <span id="ctl" style="margin-left:auto"></span></div>
+  <div id="list"></div>
+ </section>
+ <aside class="panel detail" id="detail" aria-live="polite"></aside>
+</div>
+<section class="panel" style="margin-top:22px" id="dc"><div class="bar"><h2>Data check</h2></div><p class="hint">Reported units and ranges per vendor. The data dictionary has one wrong line; this is where it shows.</p><div id="dcb"></div></section>
+<div id="tip"></div></div>
+<script>
+const $=i=>document.getElementById(i),J=u=>fetch(u).then(r=>r.json()),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MS=300000;let D,T0,rows,shown=[],mode="aff",tab="I",sel=null,sortBy="time",flt="all";
+const fmt=ms=>{const s=new Date(ms).toUTCString();return s.slice(5,11)+" "+s.slice(17,22)};
+const slotMs=i=>T0+i*MS,slotOf=ms=>Math.round((ms-T0)/MS);
+async function main(){
+ const [S,I,L,H,P]=await Promise.all(["summary","incidents","sleeping","heatmap","profile"].map(k=>J("/api/"+k)));
+ D={S:S.summary,hourly:S.hourly_gb,I:I.incidents,L:L.sleeping,H:H.heatmap,P:P.profile};T0=Date.parse(D.H.t0);rows=D.H.rows;
+ const uns=D.I.filter(x=>!x.planned),long=uns.slice().sort((a,b)=>b.duration_min-a.duration_min)[0],sc=new Set(D.L.map(x=>x.cell_id)).size;
+ $("ref").textContent="Handover "+S.handover_ref;
+ $("brief").innerHTML=`<span class="u">${uns.length} unplanned incidents</span>`+(long?` (longest: ${long.site_id}, ${long.duration_min} min)`:"")+`, ${D.I.length-uns.length} planned, and <span class="s">${sc} cells that look healthy but carry nothing</span>.`;
+ $("meta").textContent=`Feed ${fmt(Date.parse(D.P.first_ts))} to ${fmt(Date.parse(D.P.last_ts))} UTC`+(D.S.late?` · late rows applied: ${D.S.late.filled} filled gaps, ${D.S.late.replaced} replaced readings`:"");
+ $("kpis").innerHTML=[[D.S.total_gb.toLocaleString(undefined,{minimumFractionDigits:2}),"GB carried"],[D.S.clean_readings.toLocaleString(),"clean readings"],[D.S.mean_prb_pct+" %","mean PRB utilisation"],[D.S.cells_seen,"cells reporting"]].map(a=>`<div><b>${a[0]}</b><span>${a[1]}</span></div>`).join("");
+ dataCheck();setMode("aff");render();buildAttn();buildChart();$("cp").onclick=copyNote;new ResizeObserver(drawHM).observe($("hmw"));
+}
+function setMode(m){mode=m;$("mAff").setAttribute("aria-pressed",m=="aff");$("mAll").setAttribute("aria-pressed",m=="all");
+ shown=rows.map((r,i)=>i).filter(i=>m=="all"||/[234]/.test(rows[i]));drawHM()}
+$("mAff").onclick=()=>setMode("aff");$("mAll").onclick=()=>setMode("all");
+function geom(){const w=$("hmw").clientWidth,g=84,n=rows[0].length,rh=shown.length<=60?14:shown.length<=160?6:2;return{w,g,n,rh,px:(w-g)/n,h:shown.length*rh+22}}
+function drawHM(){if(!D)return;const c=$("hm"),G=geom(),dpr=devicePixelRatio||1;c.width=G.w*dpr;c.height=G.h*dpr;c.style.height=G.h+"px";
+ const x=c.getContext("2d");x.scale(dpr,dpr);const col=["--miss","--up","--down","--plan","--sleep"].map(css);
+ x.font="11px system-ui";x.textBaseline="middle";
+ shown.forEach((ri,y)=>{const r=rows[ri];let i=0;while(i<G.n){let j=i;while(j<G.n&&r[j]==r[i])j++;x.fillStyle=col[+r[i]];x.fillRect(G.g+i*G.px,y*G.rh,(j-i)*G.px+.5,G.rh-(G.rh>5?1:0));i=j}
+  if(G.rh>=12){x.fillStyle=css("--mute");x.fillText(D.H.cells[ri],0,y*G.rh+G.rh/2)}});
+ x.fillStyle=css("--mute");x.textBaseline="top";const ty=shown.length*G.rh+5;
+ for(let i=0;i<G.n;i+=72){x.fillText(fmt(slotMs(i)),G.g+i*G.px+2,ty);x.fillRect(G.g+i*G.px,ty-5,1,4)}
+ x.strokeStyle=css("--ink");x.setLineDash([3,3]);x.beginPath();x.moveTo(G.g+288*G.px,0);x.lineTo(G.g+288*G.px,shown.length*G.rh);x.stroke();x.setLineDash([]);
+ if(sel){const ys=sel.rows.map(r=>shown.indexOf(r)).filter(v=>v>=0);if(ys.length){x.lineWidth=2;x.strokeRect(G.g+sel.a*G.px-2,Math.min(...ys)*G.rh-1,(sel.b-sel.a)*G.px+4,(Math.max(...ys)-Math.min(...ys)+1)*G.rh+2);x.lineWidth=1}}}
+$("hm").onmousemove=e=>{const b=e.target.getBoundingClientRect(),G=geom(),i=Math.floor((e.clientX-b.left-G.g)/G.px),y=Math.floor((e.clientY-b.top)/G.rh),tp=$("tip");
+ if(i<0||i>=G.n||y<0||y>=shown.length){tp.style.display="none";return}const ri=shown[y],st=["no row","up","down","down, approved window","sleeping suspect"][+rows[ri][i]];
+ tp.style.display="block";tp.style.left=e.clientX+12+"px";tp.style.top=e.clientY+14+"px";tp.textContent=`${D.H.cells[ri]} · ${fmt(slotMs(i))} · ${st}`};
+$("hm").onmouseleave=()=>$("tip").style.display="none";
+$("hm").onclick=e=>{const b=e.target.getBoundingClientRect(),G=geom(),y=Math.floor((e.clientY-b.top)/G.rh),i=Math.floor((e.clientX-b.left-G.g)/G.px),cid=D.H.cells[shown[y]];
+ if(!cid||i<0||i>=G.n)return;const sus=D.L.findIndex(x=>x.cell_id==cid&&i>=x.start&&i<x.start+x.duration_min/5),
+ inc=D.I.findIndex(x=>x.cells.includes(cid)&&i>=slotOf(Date.parse(x.start))&&i<slotOf(Date.parse(x.end)));
+ if(sus>=0){tab="S";pickS(sus)}else if(inc>=0){tab="I";pickI(inc)}};
+function render(){$("tI").setAttribute("aria-selected",tab=="I");$("tS").setAttribute("aria-selected",tab=="S");$("tI").textContent=`Incidents (${D.I.length})`;$("tS").textContent=`Sleeping cells (${new Set(D.L.map(x=>x.cell_id)).size})`;
+ $("ctl").innerHTML=tab=="I"?`<select id="f" aria-label="Filter"><option value="all">All</option><option value="u">Unplanned</option><option value="p">Planned</option></select> <select id="so" aria-label="Sort"><option value="time">By time</option><option value="dur">Longest first</option></select>`:"";
+ if(tab=="I"){$("f").value=flt;$("so").value=sortBy;$("f").onchange=e=>{flt=e.target.value;render()};$("so").onchange=e=>{sortBy=e.target.value;render()}}
+ tab=="I"?listI():listS();if(sel&&!$("clr")){$("detail").insertAdjacentHTML("afterbegin",'<button class="btn" id="clr">Clear</button>');$("clr").onclick=clearSel}if(!sel)$("detail").innerHTML='<div class="empty"><b>Nothing selected yet.</b><br>Pick an incident or a sleeping cell from the list, a card above, or a coloured bar on the timeline. The evidence appears here: which cells, when, and why it was flagged.</div>'}
+$("tI").onclick=()=>{tab="I";render()};$("tS").onclick=()=>{tab="S";render()};
+function listI(){let a=D.I.map((x,i)=>({x,i})).filter(o=>flt=="all"||(o.x.planned?"p":"u")==flt);if(sortBy=="dur")a.sort((p,q)=>q.x.duration_min-p.x.duration_min);
+ $("list").innerHTML=a.length?`<table><thead><tr><th>Site</th><th>Start (UTC)</th><th>Min</th><th>Cells</th><th>Type</th></tr></thead><tbody>`+a.map(o=>`<tr tabindex="0" data-i="${o.i}" aria-selected="${!!sel&&sel.k=="I"+o.i}"><td>${o.x.site_id}</td><td>${fmt(Date.parse(o.x.start))}</td><td>${o.x.duration_min}</td><td>${o.x.cells.length}</td><td><span class="tag ${o.x.planned?"p":"u"}">${o.x.planned?"planned":"unplanned"}</span></td></tr>`).join("")+"</tbody></table>":'<div class="empty">No incidents match this filter.</div>';
+ bind(pickI)}
+function listS(){$("list").innerHTML=D.L.length?`<table><thead><tr><th>Cell</th><th>Vendor</th><th>Silent from</th><th>Min</th><th>Traffic vs usual</th></tr></thead><tbody>`+D.L.map((x,i)=>`<tr tabindex="0" data-i="${i}" aria-selected="${!!sel&&sel.k=="S"+i}"><td>${x.cell_id}</td><td>${x.vendor}</td><td>${fmt(slotMs(x.start))}</td><td>${x.duration_min}</td><td>${x.actual_gb} / ${x.expected_gb} GB</td></tr>`).join("")+"</tbody></table>":'<div class="empty">No sleeping cells found.</div>';bind(pickS)}
+function bind(fn){document.querySelectorAll("#list tbody tr").forEach(r=>{r.onclick=()=>fn(+r.dataset.i);r.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();fn(+r.dataset.i)}}})}
+function pickI(i){const x=D.I[i],a=slotOf(Date.parse(x.start)),b=slotOf(Date.parse(x.end)),idx=x.cells.map(c=>D.H.cells.indexOf(c));
+ sel={k:"I"+i,rows:idx,a,b};if(mode=="aff"&&idx.some(r=>!shown.includes(r)))setMode("all");
+ const lo=Math.max(0,a-12),hi=Math.min(rows[0].length,b+12);
+ $("detail").innerHTML=`<h3>${x.site_id} · ${x.duration_min} min <span class="tag ${x.planned?"p":"u"}">${x.planned?"planned":"unplanned"}</span></h3><p>${fmt(Date.parse(x.start))} to ${fmt(Date.parse(x.end))} UTC</p>`+
+  (x.planned?`<p>Fully inside approved window <b>${x.ticket}</b>.</p>`:`<p>Not fully covered by an approved maintenance window.</p>`)+
+  `<p>Cells down, with 1 hour either side (${fmt(slotMs(lo))} to ${fmt(slotMs(hi))}):</p>`+x.cells.map((c,k)=>`<b style="font-size:13px">${c}</b><div class="strip">${[...rows[idx[k]].slice(lo,hi)].map(v=>`<span class="c${v}"></span>`).join("")}</div>`).join("");
+ render();drawHM();scrollHM(idx)}
+function pickS(i){const x=D.L[i],ri=D.H.cells.indexOf(x.cell_id),a=x.start,b=x.start+x.duration_min/5;
+ sel={k:"S"+i,rows:[ri],a,b};if(mode=="aff"&&!shown.includes(ri))setMode("all");
+ const W=576,H=130,m=Math.max(...x.prev_mb,...x.day_mb,1),s=a%288,e=s+x.duration_min/5,y=v=>H-v/m*(H-8),
+ line=x.prev_mb.map((v,k)=>`${k?"L":"M"}${k*2},${y(v)}`).join(""),area=x.day_mb.map((v,k)=>`${k?"L":"M"}${k*2},${y(v)}`).join("")+`L${x.day_mb.length*2},${H}L0,${H}Z`;
+ $("detail").innerHTML=`<h3>${x.cell_id} <span class="tag" style="color:var(--sleep)">sleeping suspect</span></h3><p>${x.vendor} · silent ${fmt(slotMs(a))} to ${fmt(slotMs(b))} UTC (${x.duration_min} min)</p>
+ <p>Reported <b>${x.avail_mean} of 300 s</b> available, so it says it is on, yet carried <b>${x.actual_gb} GB</b> where earlier days carried <b>${x.expected_gb} GB</b> at the same times. Connected users: <b>${x.rrc_actual}</b> against <b>${x.rrc_expected}</b> usual.</p>
+ <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Traffic this day against the earlier day"><rect x="${s*2}" y="0" width="${(e-s)*2}" height="${H}" fill="var(--sleep)" opacity=".13"/><path d="${area}" fill="var(--sleep)" opacity=".55"/><path d="${line}" fill="none" stroke="var(--ink)" stroke-width="1.5"/></svg>
+ <p style="font-size:12.5px">Line: earlier day. Fill: this day, MB per 5 min. Shaded: the silent window.</p>`;render();drawHM();scrollHM([ri])}
+function scrollHM(idx){const y=shown.indexOf(idx[0])*geom().rh;$("hmw").scrollTo({top:Math.max(0,y-120)})}
+function dataCheck(){const v=D.P.vendors,ks=Object.keys(v),odd=ks.filter(k=>v[k].prb_scale_applied!=1);
+ $("dcb").innerHTML=(odd.length?`<div class="note">PRB units differ from the data dictionary. ${odd.map(k=>`<b>${k}</b> sends a 0 to 1 ratio (max ${v[k].prb_raw_max})`).join("; ")}; the others send percentages (${ks.filter(k=>!odd.includes(k)).map(k=>k+" max "+v[k].prb_raw_max).join(", ")}). The pipeline scales each vendor by what the data shows.</div>`:"")+
+ `<table><thead><tr><th>Vendor</th><th>Cells</th><th>PRB raw range</th><th>Scale applied</th><th>Mean PRB %</th><th>avail_sec range</th><th>Counter restarts</th></tr></thead><tbody>`+ks.map(k=>`<tr style="cursor:default"><td>${k}</td><td>${v[k].cells}</td><td>${v[k].prb_raw_min} to ${v[k].prb_raw_max}</td><td>×${v[k].prb_scale_applied}</td><td>${v[k].prb_avg_pct}</td><td>${v[k].avail_min} to ${v[k].avail_max}</td><td>${v[k].counter_resets}</td></tr>`).join("")+`</tbody></table>
+ <p class="meta">Day 2 starts at ${fmt(Date.parse(D.P.day2_start_ts))} UTC (dashed line on the timeline). Intervals expected: ${D.P.intervals_expected}.</p>`}
+function clearSel(){sel=null;render();drawHM()}
+function buildAttn(){const r=D.I.map((x,i)=>({x,i})).filter(o=>!o.x.planned).sort((a,b)=>b.x.duration_min*b.x.cells.length-a.x.duration_min*a.x.cells.length).slice(0,3),sc=[...new Set(D.L.map(x=>x.cell_id))];
+ $("attnc").innerHTML=r.map(o=>`<button class="card" data-i="${o.i}"><span>Unplanned outage</span><b>${o.x.site_id}: ${o.x.duration_min} min</b><span>${o.x.cells.length} cell${o.x.cells.length>1?"s":""} down from ${fmt(Date.parse(o.x.start))} UTC</span></button>`).join("")+
+ (sc.length?`<button class="card s" data-s="1"><span>Healthy on paper, silent in practice</span><b>${sc.length} sleeping cells</b><span>${sc.slice(0,3).join(", ")}${sc.length>3?", and more":""}</span></button>`:"");
+ document.querySelectorAll("#attnc .card").forEach(b=>b.onclick=()=>{if(b.dataset.s){tab="S";pickS(0)}else{tab="I";pickI(+b.dataset.i)}$("findings").scrollIntoView({behavior:"smooth"})})}
+function buildChart(){const h=D.hourly.slice(0,48),m=Math.max(...h,1),W=960,H=110,bw=W/48,pk=h.indexOf(Math.max(...h)),u=D.I.filter(x=>!x.planned).map(x=>Math.floor((Date.parse(x.start)-T0)/3600000));
+ $("chart").innerHTML=`<svg viewBox="0 0 ${W} ${H+30}" width="100%" role="img" aria-label="Traffic per hour over 48 hours">`+h.map((v,i)=>`<rect x="${i*bw+1}" y="${H-v/m*(H-14)}" width="${bw-2}" height="${v/m*(H-14)}" fill="var(--up)" opacity=".75"><title>${fmt(T0+i*3600000)} UTC: ${v.toFixed(0)} GB</title></rect>`).join("")+
+  u.map(i=>`<circle cx="${i*bw+bw/2}" cy="${H+7}" r="3.5" fill="var(--down)"/>`).join("")+`<line x1="${24*bw}" x2="${24*bw}" y1="0" y2="${H}" stroke="var(--ink)" stroke-dasharray="3 3"/>`+
+  [0,6,12,18,24,30,36,42].map(i=>`<text x="${i*bw}" y="${H+26}" font-size="11" fill="var(--mute)">${fmt(T0+i*3600000)}</text>`).join("")+"</svg>";
+ $("chartnote").textContent=`GB carried by all cells each hour. Busiest hour: ${fmt(T0+pk*3600000)} UTC at ${h[pk].toFixed(0)} GB. Red dots show when an unplanned incident started; the dashed line is the start of day 2.`}
+function copyNote(){const uns=D.I.filter(x=>!x.planned),t=["HANDOVER "+$("ref").textContent.replace("Handover ",""),$("meta").textContent,"Traffic carried: "+D.S.total_gb.toFixed(2)+" GB","Unplanned incidents: "+uns.length,
+  ...uns.slice().sort((a,b)=>b.duration_min-a.duration_min).slice(0,8).map(x=>"  - "+x.site_id+" "+fmt(Date.parse(x.start))+" UTC, "+x.duration_min+" min, "+x.cells.length+" cell(s)"),"Planned incidents: "+(D.I.length-uns.length),
+  "Sleeping cells (up but silent): "+([...new Set(D.L.map(x=>x.cell_id))].join(", ")||"none")].join("\n");
+ navigator.clipboard.writeText(t).then(()=>{$("cp").textContent="Copied";setTimeout(()=>$("cp").textContent="Copy handover note",1500)},()=>{$("cp").textContent="Copy failed"})}
+main().catch(e=>{$("brief").textContent="Could not load results. Run pipeline.py first. ("+e+")"});
+</script></body></html>
